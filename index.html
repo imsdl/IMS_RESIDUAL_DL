@@ -929,6 +929,8 @@ function exportCSV() {
 }
 
 /* ===== Reporte del mes: comisiones por equipos ===== */
+// Datos que salen en el reporte (no dependen del email con el que entras)
+const RP_AGENTE = 'David Lopez · Agente #1505 · david@imspuertorico.com · 787-546-0205';
 const RP_MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
 function rpMonthName(k) { const [y, m] = k.split('-'); return RP_MESES[+m - 1] + ' ' + y; }
 function rpMoney(n) { return '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
@@ -976,7 +978,7 @@ function drawReport() {
   let h = '<h1>IMS <span>Sales</span> · Comisiones por equipos</h1>' +
     '<div class="sub">' + rpMonthName(k) + ' · ' + d.biz.length + ' negocio' + (d.biz.length === 1 ? '' : 's') + ' firmado' + (d.biz.length === 1 ? '' : 's') +
     ' · ' + d.qty + ' equipo' + (d.qty === 1 ? '' : 's') + ' · Generado ' + new Date().toLocaleDateString('es-PR') +
-    (currentUser && currentUser.email ? ' · ' + rpEsc(currentUser.email) : '') + '</div>';
+    ' · ' + RP_AGENTE + '</div>';
   if (!d.items.length) {
     doc.innerHTML = h + '<div class="empty">No hay equipos firmados en ' + rpMonthName(k) + '.</div>';
     return;
