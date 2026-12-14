@@ -291,6 +291,49 @@
 .save-status.show { opacity: 1; }
 .save-status.ok { color: var(--green); border-color: #1a3a1a; }
 .save-status.err { color: #ef4444; border-color: #3a1a1a; }
+/* ===== Reporte del mes (comisiones por equipos) ===== */
+#report-btn {
+  padding: 13px 14px; background: var(--surface2); border: 1px solid var(--border);
+  border-radius: 12px; color: #fff; font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 700;
+  cursor: pointer; white-space: nowrap;
+}
+#report-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+#rp { display:none; position:fixed; inset:0; background:#fff; color:#111; z-index:300; overflow:auto;
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif; padding:0 16px 40px; }
+#rp.open { display:block; }
+.rp-tools { position:sticky; top:0; background:#fff; padding:12px 0 10px; border-bottom:1px solid #ddd; margin-bottom:14px; z-index:2; }
+.rp-tools .rp-month { display:flex; align-items:center; gap:10px; margin-bottom:10px; }
+.rp-tools label { font-size:12px; font-weight:700; color:#555; text-transform:uppercase; letter-spacing:.5px; }
+.rp-tools input[type=month] { flex:1; font-size:16px; padding:10px; border:1px solid #ccc; border-radius:10px; background:#f6f6f7; color:#111; color-scheme:light; font-family:inherit; }
+.rp-btns { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; }
+.rp-btns button { padding:11px 6px; border-radius:10px; font-size:13.5px; font-weight:700; cursor:pointer; border:1px solid #ddd; background:#f1f1f3; color:#111; font-family:inherit; }
+.rp-btns .pri { background:#e5303a; border-color:#e5303a; color:#fff; }
+.rp-hint { font-size:11.5px; color:#777; margin-top:8px; }
+#rp-doc h1 { font-size:20px; font-weight:800; margin-bottom:2px; }
+#rp-doc h1 span { color:#e5303a; }
+#rp-doc .sub { color:#555; font-size:12px; padding-bottom:8px; margin-bottom:14px; border-bottom:3px solid #e5303a; }
+#rp-doc h2 { font-size:12px; text-transform:uppercase; letter-spacing:.6px; color:#555; margin:16px 0 6px; }
+#rp-doc table { width:100%; border-collapse:collapse; font-size:13px; }
+#rp-doc th { background:#111; color:#fff; padding:7px 6px; text-align:left; font-size:10.5px; text-transform:uppercase; letter-spacing:.4px; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+#rp-doc td { padding:8px 6px; border-bottom:1px solid #ddd; color:#111; vertical-align:top; }
+#rp-doc .r { text-align:right; white-space:nowrap; }
+#rp-doc .m { color:#777; font-size:11px; }
+#rp-doc tfoot td { font-weight:800; border-top:2px solid #e5303a; border-bottom:none; }
+#rp-doc .sum { margin:16px 0 0 auto; max-width:420px; border:2px solid #111; border-radius:8px; overflow:hidden; }
+#rp-doc .sum div { display:flex; justify-content:space-between; padding:9px 12px; font-size:14px; border-bottom:1px solid #ddd; }
+#rp-doc .sum div span:last-child { font-weight:700; }
+#rp-doc .sum .gt { background:#e5303a; color:#fff; font-size:18px; font-weight:800; border-bottom:none; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+#rp-doc .empty { text-align:center; color:#777; padding:30px 0; }
+#rp-doc .foot { margin-top:12px; font-size:10.5px; color:#777; }
+@media screen and (max-width:600px){ #rp-doc table{font-size:11.5px} #rp-doc th{font-size:9.5px;padding:6px 4px} #rp-doc td{padding:7px 4px} }
+@media print {
+  @page { margin:14mm; }
+  :root { color-scheme:light; }
+  html, body { background:#fff !important; }
+  body > *:not(#rp) { display:none !important; }
+  #rp { display:block !important; position:static !important; overflow:visible !important; padding:0 !important; }
+  .rp-tools { display:none !important; }
+}
 </style>
 </head>
 <body>
@@ -352,6 +395,7 @@
   <div id="content">
     <div class="btn-row">
       <button id="add-btn" onclick="addSale()">+ NUEVO NEGOCIO</button>
+      <button id="report-btn" onclick="openReport()" disabled>📄 MES</button>
       <button id="export-btn" onclick="exportCSV()" disabled>⬇ CSV</button>
     </div>
     <div id="sales-list"></div>
@@ -388,6 +432,19 @@
 
 <div class="save-status" id="save-status">Guardado</div>
 
+<div id="rp">
+  <div class="rp-tools">
+    <div class="rp-month"><label for="rp-month">Mes</label><input type="month" id="rp-month" onchange="drawReport()"></div>
+    <div class="rp-btns">
+      <button class="pri" onclick="printReport()">🖨 PDF</button>
+      <button onclick="reportCSV()">⬇ CSV</button>
+      <button onclick="closeReport()">✕ Cerrar</button>
+    </div>
+    <div class="rp-hint">Si no abre la pantalla de imprimir, toca compartir en Safari → Imprimir.</div>
+  </div>
+  <div id="rp-doc"></div>
+</div>
+
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
@@ -402,6 +459,11 @@ const firebaseConfig = {
   appId: "1:447171856411:web:1d9c5c1ace5e420128d0be"
 };
 
+if (typeof firebase === 'undefined') {
+  const ld = document.getElementById('loading');
+  if (ld) { ld.style.display = 'block'; ld.innerHTML = '<div style="max-width:320px;margin:80px auto;text-align:center;color:#aaa;font-size:14px;line-height:1.5"><div style="font-size:34px;margin-bottom:10px">☁️</div>No se pudo conectar con Firebase.<br>Abre la app desde tu link de GitHub en Safari.</div>'; }
+  throw new Error('Firebase no disponible');
+}
 firebase.initializeApp(firebaseConfig);
 const auth = firebase.auth();
 const db = firebase.firestore();
@@ -589,6 +651,7 @@ function render() {
   empty.style.display = sales.length === 0 ? 'block' : 'none';
   summary.style.display = sales.length === 0 ? 'none' : 'block';
   document.getElementById('export-btn').disabled = sales.length === 0;
+  document.getElementById('report-btn').disabled = sales.length === 0;
 
   let ytdComm = 0;
   let ytdResid = 0;
@@ -863,6 +926,102 @@ function exportCSV() {
   a.download = 'ims-residuales-' + today() + '.csv';
   a.click();
   URL.revokeObjectURL(url);
+}
+
+/* ===== Reporte del mes: comisiones por equipos ===== */
+const RP_MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+function rpMonthName(k) { const [y, m] = k.split('-'); return RP_MESES[+m - 1] + ' ' + y; }
+function rpMoney(n) { return '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function rpEsc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c])); }
+
+function reportData(k) {
+  const monthSales = sales.filter(s => (s.date || '').slice(0, 7) === k)
+    .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+  const groups = {};
+  monthSales.forEach(s => (s.rows || []).forEach(r => {
+    const eq = getEq(r.eqId); if (!eq) return;
+    const key = r.eqId + '|' + r.monthly;
+    if (!groups[key]) groups[key] = { name: eq.name, monthly: r.monthly, each: getComm(r.eqId, r.monthly), qty: 0, order: EQUIPMENT.indexOf(eq) };
+    groups[key].qty += (r.qty || 1);
+  }));
+  const items = Object.values(groups).map(g => ({ ...g, total: g.each * g.qty }))
+    .sort((a, b) => a.order - b.order || b.monthly - a.monthly);
+  const biz = monthSales.map(s => ({
+    name: s.business || '(sin nombre)', date: s.date || '',
+    units: (s.rows || []).reduce((n, r) => n + (r.qty || 1), 0),
+    comm: calcEqComm(s)
+  }));
+  const qty = items.reduce((n, i) => n + i.qty, 0);
+  const total = items.reduce((n, i) => n + i.total, 0);
+  return { k, items, biz, qty, total };
+}
+
+function openReport() {
+  const inp = document.getElementById('rp-month');
+  if (!inp.value) {
+    const d = new Date();
+    inp.value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  }
+  drawReport();
+  const rp = document.getElementById('rp');
+  rp.classList.add('open'); rp.scrollTop = 0;
+}
+function closeReport() { document.getElementById('rp').classList.remove('open'); }
+
+function drawReport() {
+  const k = document.getElementById('rp-month').value;
+  const doc = document.getElementById('rp-doc');
+  if (!k) { doc.innerHTML = ''; return; }
+  const d = reportData(k);
+  let h = '<h1>IMS <span>Sales</span> · Comisiones por equipos</h1>' +
+    '<div class="sub">' + rpMonthName(k) + ' · ' + d.biz.length + ' negocio' + (d.biz.length === 1 ? '' : 's') + ' firmado' + (d.biz.length === 1 ? '' : 's') +
+    ' · ' + d.qty + ' equipo' + (d.qty === 1 ? '' : 's') + ' · Generado ' + new Date().toLocaleDateString('es-PR') +
+    (currentUser && currentUser.email ? ' · ' + rpEsc(currentUser.email) : '') + '</div>';
+  if (!d.items.length) {
+    doc.innerHTML = h + '<div class="empty">No hay equipos firmados en ' + rpMonthName(k) + '.</div>';
+    return;
+  }
+  h += '<h2>Equipos</h2><table><thead><tr><th>Equipo</th><th class="r">Plan</th><th class="r">Cant.</th><th class="r">Comisión c/u</th><th class="r">Total</th></tr></thead><tbody>';
+  d.items.forEach(i => {
+    h += '<tr><td>' + rpEsc(i.name) + '</td><td class="r">$' + i.monthly + '/mes</td><td class="r">' + i.qty + '</td><td class="r">' + rpMoney(i.each) + '</td><td class="r"><b>' + rpMoney(i.total) + '</b></td></tr>';
+  });
+  h += '</tbody><tfoot><tr><td>Total</td><td></td><td class="r">' + d.qty + '</td><td></td><td class="r">' + rpMoney(d.total) + '</td></tr></tfoot></table>';
+  h += '<h2>Negocios firmados</h2><table><thead><tr><th>Negocio</th><th class="r">Fecha</th><th class="r">Equipos</th><th class="r">Comisión</th></tr></thead><tbody>';
+  d.biz.forEach(b => {
+    h += '<tr><td>' + rpEsc(b.name) + '</td><td class="r">' + rpEsc(b.date) + '</td><td class="r">' + b.units + '</td><td class="r">' + rpMoney(b.comm) + '</td></tr>';
+  });
+  h += '</tbody></table>';
+  h += '<div class="sum">';
+  d.items.forEach(i => { h += '<div><span>' + rpEsc(i.name) + ' $' + i.monthly + ' · ' + i.qty + ' × ' + rpMoney(i.each) + '</span><span>' + rpMoney(i.total) + '</span></div>'; });
+  h += '<div class="gt"><span>TOTAL A COBRAR</span><span>' + rpMoney(d.total) + '</span></div></div>';
+  h += '<div class="foot">Comisiones por equipos de los negocios con fecha de firma en ' + rpMonthName(k) + '. No incluye residuales.</div>';
+  doc.innerHTML = h;
+}
+
+function printReport() {
+  const k = document.getElementById('rp-month').value;
+  if (!k) return;
+  const t = document.title; document.title = 'IMS_Comisiones_' + k;
+  setTimeout(() => { try { window.print(); } catch (e) {} setTimeout(() => { document.title = t; }, 1500); }, 250);
+}
+
+function reportCSV() {
+  const k = document.getElementById('rp-month').value;
+  if (!k) return;
+  const d = reportData(k);
+  const q = v => '"' + String(v).replace(/"/g, '""') + '"';
+  const f = n => Number(n).toFixed(2);
+  const L = [['Comisiones por equipos', rpMonthName(k)], [], ['Equipo', 'Plan mensual', 'Cantidad', 'Comision c/u', 'Total']];
+  d.items.forEach(i => L.push([i.name, i.monthly, i.qty, f(i.each), f(i.total)]));
+  L.push(['TOTAL', '', d.qty, '', f(d.total)], [], ['Negocio', 'Fecha firma', 'Equipos', 'Comision']);
+  d.biz.forEach(b => L.push([b.name, b.date, b.units, f(b.comm)]));
+  L.push([], ['TOTAL A COBRAR', f(d.total)]);
+  const csv = '﻿' + L.map(r => r.map(q).join(',')).join('\n');
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+  const a = document.createElement('a');
+  a.href = url; a.download = 'IMS_Comisiones_' + k + '.csv';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 auth.onAuthStateChanged(async (user) => {
